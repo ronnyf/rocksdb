@@ -274,6 +274,13 @@ struct BlockBasedTableOptions {
     // succesor can skew the end key and make interpolation search significantly
     // less performant.
     kInterpolation = 0x01,
+    // Automatically choose between binary and interpolation search on a
+    // per-index-block basis. During SST construction, each block's key
+    // distribution is analyzed, and provides a "is_uniform" hint in the block
+    // footer. If the keys are uniformly distributed and ordered via byte-wise
+    // comparator, then reads for the block will use interpolation search. Using
+    // kAuto on older versions will simply default to kBinary.
+    kAuto = 0x02,
   };
 
   BlockSearchType index_block_search_type = kBinary;
@@ -619,6 +626,19 @@ struct BlockBasedTableOptions {
   //
   // Default: false
   bool separate_key_value_in_data_block = false;
+
+  // Coefficient of variation (CV) threshold used to determine if keys in a
+  // data block are uniformly distributed. Lower CV means more "uniform", and
+  // the more likely interpolation search will outperform binary search.
+  //
+  // On the write path, if the CV is less than this threshold, then the block
+  // will be marked as "uniform", and a read with BlockSearchType::kAuto will
+  // utilize interpolation search.
+  //
+  // Currently only supports index blocks. Set to < 0 (e.g. -1) to disable.
+  //
+  // Default: 0.1
+  double uniform_cv_threshold = 0.1;
 
   // Store index blocks on disk in compressed format. Changing this option to
   // false  will avoid the overhead of decompression if index blocks are evicted
