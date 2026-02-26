@@ -1569,6 +1569,17 @@ Status ColumnFamilyData::ValidateOptions(
         "FIFO compaction only supported with max_open_files = -1.");
   }
 
+  if (cf_options.compaction_style == kCompactionStyleFIFO &&
+      db_options.open_files_async) {
+    // FIFO TTL picker relies on reading the files table properties inside a DB
+    // mutex. This can be slow files are opened asynchronously, so we disable
+    // it.
+    // TODO: consider blocking fifo compaction until async file open task
+    // completes.
+    return Status::NotSupported(
+        "FIFO compaction is not supported with open_files_async = true.");
+  }
+
   if (cf_options.compaction_options_fifo.use_kv_ratio_compaction) {
     if (cf_options.compaction_style != kCompactionStyleFIFO) {
       return Status::InvalidArgument(
